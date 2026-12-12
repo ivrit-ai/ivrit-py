@@ -585,8 +585,10 @@ class IvritDiarizationEngine(BaseDiarizationEngine):
                 )
                 continue
 
-            # Extract embedding for ALL segments
-            with torch.no_grad():
+            # Extract embedding for ALL segments. Each segment has a length of its own, and
+            # cuDNN keeps an execution plan per input shape in host memory, never freed:
+            # a long-running process grew by gigabytes a day. Without cuDNN, nothing is kept.
+            with torch.no_grad(), torch.backends.cudnn.flags(enabled=False):
                 embedding = classifier.encode_batch(segment_audio)
                 embedding_np = embedding.squeeze().cpu().numpy()
                 all_embeddings.append(embedding_np)
@@ -612,7 +614,13 @@ class IvritDiarizationEngine(BaseDiarizationEngine):
                 processed_seconds=segment.end,
                 total_seconds=total_segment_seconds,
             )
-        
+
+        # The same for cuFFT's plans (one per segment length, up to 4096): no other
+        # file will have these lengths.
+        cuda = torch.device(device)
+        if cuda.type == "cuda":
+            torch.backends.cuda.cufft_plan_cache[cuda.index if cuda.index is not None else torch.cuda.current_device()].clear()
+
         if len(clustering_embeddings) == 0:
             return {"error": "No segments meet minimum duration for clustering"}
         
