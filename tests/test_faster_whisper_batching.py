@@ -234,3 +234,47 @@ def test_batch_workers_does_not_leak_to_backend(fake_faster_whisper):
 
     for audio, kwargs in model.model_object.calls:
         assert "batch_workers" not in kwargs
+
+
+def test_batch_workers_on_a_single_file_is_one_worker(fake_faster_whisper):
+    # A single input (not a list) is one file: batch_workers means nothing to it,
+    # and must not reach the engine (it used to raise TypeError there).
+    model = FasterWhisperModel(model="dummy")
+
+    result = model.transcribe(path="audio.mp3", language="he", batch_workers=4)
+
+    assert result["text"] == "hello"
+    assert model.model_object.calls == [("audio.mp3", {"language": "he", "word_timestamps": True})]
+
+
+def test_batch_workers_with_batch_size_on_a_single_file(fake_faster_whisper):
+    model = FasterWhisperModel(model="dummy")
+
+    model.transcribe(path="audio.mp3", batch_size=4, batch_workers=2)
+
+    pipeline = _DummyBatchedInferencePipeline.instances[0]
+    assert "batch_workers" not in pipeline.calls[0][1]
+    assert pipeline.calls[0][1]["batch_size"] == 4
+
+
+def test_batch_workers_on_a_one_item_list(fake_faster_whisper):
+    model = FasterWhisperModel(model="dummy")
+
+    results = model.transcribe(path=["only.mp3"], batch_workers=3)
+
+    assert [r["text"] for r in results] == ["hello"]
+    assert all("batch_workers" not in kwargs for _, kwargs in model.model_object.calls)
+
+
+def test_batch_workers_does_not_leak_in_async_mode(fake_faster_whisper):
+    import asyncio
+
+    model = FasterWhisperModel(model="dummy")
+
+    async def collect():
+        return [segment async for segment in model.transcribe_async(path="audio.mp3", batch_workers=2)]
+
+    segments = asyncio.run(collect())
+
+    assert [s.text for s in segments] == ["hello"]
+    assert all("batch_workers" not in kwargs for _, kwargs in model.model_object.calls)

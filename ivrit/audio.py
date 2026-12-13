@@ -1134,6 +1134,11 @@ class FasterWhisperModel(TranscriptionModel):
             raise NotImplementedError("Diarization (diarize=True) is only supported with StableWhisper models. "
                                     "Please use StableWhisperModel or RunPodModel with core_engine='stable-whisper'.")
 
+        # batch_workers is how many files of a batch are decoded at once
+        # (_transcribe_batch takes it). One file is one worker: a single-file
+        # call, or the async path, carries it here, and it never reaches the model.
+        kwargs.pop("batch_workers", None)
+
         # Handle URL download or blob processing if needed
         audio_path = utils.get_audio_file_path(path=path, url=url, blob=blob, verbose=verbose)
 
