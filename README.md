@@ -2,11 +2,15 @@
 
 Python package providing wrappers around ivrit.ai's capabilities.
 
+🌐 [ivrit.ai](https://www.ivrit.ai/en/projects/) · 🤗 [Models on Hugging Face](https://huggingface.co/ivrit-ai) · 📦 [PyPI](https://pypi.org/project/ivrit/) · 🔌 [Run your own API on RunPod](https://www.ivrit.ai/en/api/) · 💬 [Technical WhatsApp group](https://chat.whatsapp.com/Bpf5DsndFwh9C3Rclk2Oul)
+
 ## Installation
 
 ```bash
 pip install ivrit
 ```
+
+To also install the transcription engines (faster-whisper, speaker diarization and more), run `pip install "ivrit[all]"`.
 
 ## Usage
 
@@ -232,9 +236,9 @@ result3 = model.transcribe(path="audio3.mp3")
 pip install ivrit
 ```
 
-### With Faster Whisper Support
+### With All Engines (faster-whisper, speaker diarization and more)
 ```bash
-pip install ivrit[faster-whisper]
+pip install "ivrit[all]"
 ```
 
 ## Supported Engines

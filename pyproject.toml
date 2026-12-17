@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "ivrit"
 dynamic = ["version"]
-description = "ivrit.ai helper package"
+description = "Hebrew speech transcription with ivrit.ai models: faster-whisper, whisper.cpp, stable-ts and RunPod"
 authors = [
   { name="Yair Lifshitz", email="yair@ivrit.ai" },
   { name="Yoad Snapir", email="yoad@ivrit.ai" },
@@ -14,6 +14,7 @@ authors = [
 ]
 license = {text = "MIT"}
 readme = "README.md"
+keywords = ["hebrew", "speech-recognition", "asr", "transcription", "whisper", "ivrit.ai"]
 requires-python = ">=3.9"
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -31,6 +32,14 @@ dependencies = [
     "aiohttp>=3.8.0",
     "requests>=2.32.3",
 ]
+
+[project.urls]
+Homepage = "https://www.ivrit.ai/en"
+Documentation = "https://github.com/ivrit-ai/ivrit-py#readme"
+Repository = "https://github.com/ivrit-ai/ivrit-py"
+Issues = "https://github.com/ivrit-ai/ivrit-py/issues"
+Models = "https://huggingface.co/ivrit-ai"
+"API guide" = "https://www.ivrit.ai/en/api/"
 
 [project.optional-dependencies]
 all = [
