@@ -34,7 +34,7 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://www.ivrit.ai/en/projects/"
+Homepage = "https://www.ivrit.ai/en"
 Documentation = "https://github.com/ivrit-ai/ivrit-py#readme"
 Repository = "https://github.com/ivrit-ai/ivrit-py"
 Issues = "https://github.com/ivrit-ai/ivrit-py/issues"
