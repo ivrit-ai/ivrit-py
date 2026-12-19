@@ -12,6 +12,7 @@ This module provides two speaker diarization implementations:
 from __future__ import annotations
 
 import logging
+import threading
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import List, Optional, Union, Dict, Any, TYPE_CHECKING
@@ -235,13 +236,32 @@ class IvritDiarizationEngine(BaseDiarizationEngine):
     """Speaker diarization engine using SpeechBrain ECAPA-TDNN embeddings with clustering."""
     
     SPEECHBRAIN_MODEL_SOURCE = "speechbrain/spkrec-ecapa-voxceleb"
-    
+
+    # ECAPA-TDNN per device, loaded on first use and kept for the life of the process: loading
+    # it (and checking the hub for it) costs more than embedding a short recording.
+    _classifiers: Dict[str, Any] = {}
+    _classifiers_lock = threading.Lock()
+
     def __init__(self):
         # Check for all dependencies
         check_dependencies([
             'numpy', 'pandas', 'torch', 'imageio_ffmpeg', 'sklearn.cluster', 'speechbrain.inference.speaker'
         ], 'Ivrit diarization engine')
-    
+
+    def _classifier(self, device: Union[str, torch.device]) -> Any:
+        """The ECAPA-TDNN model on this device, loaded once per process."""
+        from speechbrain.inference.speaker import EncoderClassifier
+
+        key = str(device)
+        with self._classifiers_lock:
+            if key not in self._classifiers:
+                logger.info("Loading ECAPA-TDNN model...")
+                self._classifiers[key] = EncoderClassifier.from_hparams(
+                    source=self.SPEECHBRAIN_MODEL_SOURCE,
+                    run_opts={'device': key}
+                )
+            return self._classifiers[key]
+
     def _load_audio_speechbrain(self, mp3_path: str, target_sr: int = 16000):
         """Load audio file and convert to the format expected by SpeechBrain using ffmpeg"""
         import subprocess
@@ -530,17 +550,11 @@ class IvritDiarizationEngine(BaseDiarizationEngine):
         import numpy as np
         import torch
         from datetime import datetime
-        from speechbrain.inference.speaker import EncoderClassifier
-        
+
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        
-        # Load the pre-trained ECAPA-TDNN model
-        logger.info("Loading ECAPA-TDNN model...")
-        classifier = EncoderClassifier.from_hparams(
-                source=self.SPEECHBRAIN_MODEL_SOURCE,
-                run_opts={'device': str(device)}
-        )
-        
+
+        classifier = self._classifier(device)
+
         # Load audio
         logger.info(f"Loading audio from {mp3_path}")
         waveform, sample_rate = self._load_audio_speechbrain(mp3_path)
@@ -585,10 +599,9 @@ class IvritDiarizationEngine(BaseDiarizationEngine):
                 )
                 continue
 
-            # Extract embedding for ALL segments. Each segment has a length of its own, and
-            # cuDNN keeps an execution plan per input shape in host memory, never freed:
-            # a long-running process grew by gigabytes a day. Without cuDNN, nothing is kept.
-            with torch.no_grad(), torch.backends.cudnn.flags(enabled=False):
+            # Extract embedding for ALL segments (cuDNN's plans, one per length, are capped
+            # in ivrit/__init__.py).
+            with torch.no_grad():
                 embedding = classifier.encode_batch(segment_audio)
                 embedding_np = embedding.squeeze().cpu().numpy()
                 all_embeddings.append(embedding_np)

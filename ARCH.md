@@ -229,7 +229,16 @@ verbatim and selects the diarization engine and its parameters. The same
   1. `_load_audio_speechbrain` decodes the audio via ffmpeg (the project
      deliberately avoids torchaudio because it can't handle every container).
   2. `_extract_segment_audio` slices per-segment waveforms.
-  3. ECAPA-TDNN produces speaker embeddings for each slice. **One progress
+  3. ECAPA-TDNN produces speaker embeddings for each slice. The model is
+     loaded once per device and kept for the life of the process
+     (`_classifier`), since loading it costs more than embedding a short
+     recording. Embeddings run with cuDNN; because every slice has a length
+     of its own and cuDNN keeps a plan per shape, `ivrit/__init__.py` caps
+     cuDNN's plan cache at import (`TORCH_CUDNN_V8_API_LRU_CACHE_LIMIT=200`,
+     unless the process set it already) so a long-running process stays
+     flat. PyTorch reads the cap once, at the process's first cuDNN
+     convolution, and keeps it per thread: a process that ran one before
+     importing `ivrit` must set the variable itself, at launch. **One progress
      event per segment** with `step="embedding"`,
      `step_fraction=(i+1)/len(segments)`, and `extra` containing
      `segment_index`, `segment_total`, `skipped`,
